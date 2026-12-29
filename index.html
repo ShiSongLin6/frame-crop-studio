@@ -1,0 +1,83 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>取景 · 人像裁剪台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101315;color:#eceeeb;font:14px system-ui,"Microsoft YaHei",sans-serif;--mint:#ace5d2;--muted:#a6b0b3}main{max-width:1800px;margin:auto;padding:0 3vw 40px}header,nav,.row,footer,.bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{padding:19px 0;border-bottom:1px solid #303638}strong{font-size:21px;letter-spacing:2px}strong b{color:var(--mint);margin-right:9px}small,.hint{color:var(--muted);font-size:13px}.push{margin-left:auto}button{background:#242a2d;border:1px solid transparent;color:inherit;border-radius:8px;font:inherit;padding:9px 15px;cursor:pointer}button:hover{border-color:var(--mint)}button.on,.primary{background:var(--mint);color:#10251f;font-weight:600}nav{padding:16px 0;gap:6px}nav button{padding:6px 12px}#views{display:grid;grid-template-columns:1fr 1fr;gap:20px}.bar{margin-bottom:10px;font-weight:600}.bar small{margin-left:auto;font-weight:400}.stage{height:clamp(320px,calc(100dvh - 325px),980px);display:grid;place-items:center;background:#090b0c;overflow:hidden;border-radius:10px}canvas{display:block;touch-action:none;cursor:grab;max-width:100%;max-height:100%}canvas:active{cursor:grabbing}#editor{padding:12px;background:#1a1f22}footer{padding:15px 0}input{accent-color:var(--mint);width:min(21vw,300px)}#zoomText{width:58px;font-variant-numeric:tabular-nums}.hint{line-height:1.7}h3{border-top:1px solid #303638;padding-top:20px;margin-top:20px}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px}article{background:#1b2022;padding:12px;border-radius:10px}article canvas{margin:auto;cursor:pointer;width:100%;height:42vh;object-fit:contain}article .row{margin-top:12px}article button{padding:6px 10px}.clean #views{grid-template-columns:1fr}.clean #left{display:none}#screen.full,#screen:fullscreen{position:fixed;inset:0;width:100%;height:100dvh;background:#080909;z-index:5;border-radius:0}#leave{display:none;position:absolute;right:16px;top:16px;opacity:.2}#screen.full #leave,#screen:fullscreen #leave{display:block}#leave:hover{opacity:1}#msg{color:var(--mint)}@media(max-width:760px){#views{grid-template-columns:1fr;gap:12px}.stage{height:34dvh}.clean .stage{height:60dvh}header small{display:none}button{padding:8px}nav{padding:10px 0}.bar{margin-bottom:5px}footer{gap:5px}}
+</style><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp,image/avif"><div id="welcome" style="height:95dvh;display:grid;place-content:center;text-align:center"><strong style="font-size:36px">取景</strong><p>拖入照片，或从电脑中选择</p><button class="primary" id="begin">打开照片</button><p class="hint">照片仅在浏览器内处理，不会上传</p></div><main hidden>
+<header><strong><b>⌗</b>取景</strong><button id="pick">打开照片</button><small id="filename"></small><button class="push" id="mode">纯净构图</button><button id="full">全屏预览</button><button class="primary" id="save">导出 PNG ↓</button></header>
+<nav id="ratios"><small>画幅　</small></nav>
+<div id="views"><div id="left"><div class="bar">原图取景<small>拖动选框 · 拉动四角</small></div><div class="stage" id="editor"><canvas id="source"></canvas></div></div>
+<div><div class="bar">实时成片<small id="dims"></small></div><div id="screen" class="stage"><canvas id="preview"></canvas><button id="leave">退出全屏 ×</button></div></div></div>
+<footer><span>缩放</span><button id="minus">−</button><input id="zoom" type="range" min="100" max="600" step="1" aria-label="放大画面"><button id="plus">＋</button><span id="zoomText"></span><button id="reset">重置</button><button id="undo">撤销</button><span id="msg"></span><button class="push" id="like">♡ 收藏当前构图</button></footer>
+<div class="hint">在成片上直接拖动照片，滚轮或双指缩放。方向键移动照片 1 像素，按住 Shift 移动 10 像素。双击成片切换全屏。</div>
+<h3>构图对比　<small id="count"></small></h3><div id="cards"></div></main>
+<script>
+const $=id=>document.getElementById(id),src=$('source'),out=$('preview'),screenBox=$('screen'),clamp=(n,l,h)=>Math.max(l,Math.min(h,n)),round=Math.round
+let im=new Image(),W=1,H=1,key;let r={x:0,y:0,w:W,h:H,k:'原图'},likes=[],hist=[],drag=null,timer,clean=false
+const options=['原图','4:5','3:4','2:3','5:7','9:16','1:1','5:4','4:3','3:2','16:10','16:9','2:1','21:9','自由']
+function ratio(k){if(k==='原图')return W/H;if(k==='自由')return r.w/r.h;let [a,b]=k.split(':');return a/b}
+function size(a){let w=Math.min(W,H*a);return [w,w/a]}
+function notice(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',2500)}
+function persist(){try{localStorage.setItem(key,JSON.stringify({r,likes}))}catch{notice('当前浏览器无法保存进度')}}
+function mark(){if(JSON.stringify(hist.at(-1))!==JSON.stringify(r))hist.push({...r});if(hist.length>100)hist.shift()}
+function fit(c,p,w,h,pad=0){let s=Math.min((p.clientWidth-pad)/w,(p.clientHeight-pad)/h);c.style.width=w*s+'px';c.style.height=h*s+'px'}
+function paint(c,t){c.width=t.w;c.height=t.h;c.getContext('2d').drawImage(im,t.x,t.y,t.w,t.h,0,0,t.w,t.h)}
+function draw(){
+r.w=clamp(round(r.w),1,W);r.h=clamp(round(r.h),1,H);r.x=clamp(round(r.x),0,W-r.w);r.y=clamp(round(r.y),0,H-r.h)
+let {x,y,w,h,k}=r
+if(!clean){fit(src,$('editor'),W,H,26);let g=src.getContext('2d'),s=W/Math.max(src.clientWidth,1);g.drawImage(im,0,0);g.strokeStyle='#fff';g.lineWidth=1.6*s;g.strokeRect(x,y,w,h);g.fillStyle='#ace5d2';for(let i of [x,x+w])for(let j of [y,y+h])g.fillRect(i-5*s,j-5*s,10*s,10*s)}
+paint(out,r);fit(out,screenBox,w,h)
+$('dims').textContent=k+'　 /　'+w+' × '+h+' px'
+let z=100*size(ratio(k))[0]/w;$('zoom').max=Math.max(600,Math.ceil(z));$('zoom').value=round(z);$('zoomText').textContent=round(z)+'%'
+for(let b of $('ratios').querySelectorAll('button'))b.classList.toggle('on',b.textContent===k)
+persist()}
+function choose(k){mark();if(k==='自由'){r.k=k;draw();return}let [w,h]=size(ratio(k));r={x:r.x+(r.w-w)/2,y:r.y+(r.h-h)/2,w,h,k};draw()}
+for(let k of options){let b=document.createElement('button');b.textContent=k;b.onclick=()=>choose(k);$('ratios').append(b)}
+function scale(z,t=r,u=.5,v=.5){let [w,h]=size(t.w/t.h);z=clamp(z,1,Math.max(6,Math.min(w,h)/32));w/=z;h/=z;r={...t,w,h,x:t.x+(t.w-w)*u,y:t.y+(t.h-h)*v};draw()}
+function zoomBy(f){mark();scale(size(r.w/r.h)[0]/r.w*f)}
+$('zoom').onpointerdown=mark;$('zoom').oninput=e=>scale(e.target.value/100)
+$('minus').onclick=()=>zoomBy(1/1.08);$('plus').onclick=()=>zoomBy(1.08)
+$('reset').onclick=()=>choose('原图');$('undo').onclick=()=>{if(hist.length){r=hist.pop();draw()}}
+const pts=new Map(),dist=()=>{let [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
+for(let c of [src,out]){
+c.onpointerdown=e=>{e.preventDefault();c.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);mark();let b=c.getBoundingClientRect(),s=(c===src?W:r.w)/b.width,x=(e.clientX-b.left)*s,y=(e.clientY-b.top)*s
+drag={s,t:{...r},x:e.clientX,y:e.clientY,c}
+if(pts.size===2){drag.d=dist();return}
+if(c===src){for(let i of [r.x,r.x+r.w])for(let j of [r.y,r.y+r.h])if(Math.hypot(x-i,y-j)<19*s)Object.assign(drag,{ax:2*r.x+r.w-i,ay:2*r.y+r.h-j,sx:i===r.x?-1:1,sy:j===r.y?-1:1})
+if(drag.ax==null&&(x<r.x||x>r.x+r.w||y<r.y||y>r.y+r.h)){r.x=x-r.w/2;r.y=y-r.h/2;draw();drag.t={...r}}}}
+c.onpointermove=e=>{if(!drag||drag.c!==c||!pts.has(e.pointerId))return;pts.set(e.pointerId,e);let {s,t,x,y,ax,ay,sx,sy,d}=drag
+if(d){if(pts.size===2)scale(size(t.w/t.h)[0]/t.w*d/dist(),t);return}
+let dx=(e.clientX-x)*s,dy=(e.clientY-y)*s
+if(ax!=null){let mw=sx>0?W-ax:ax,mh=sy>0?H-ay:ay,w=clamp(t.w+sx*dx,24,mw),h=clamp(t.h+sy*dy,24,mh)
+if(t.k!=='自由'){let a=ratio(t.k);w=Math.min(mw,mh*a,Math.max(24,t.w+(sx*dx+sy*dy/a)/(1+1/a/a)));h=w/a}
+r={...t,x:sx>0?ax:ax-round(w),y:sy>0?ay:ay-round(h),w,h}}
+else{let m=c===src?1:-1;r={...t,x:t.x+m*dx,y:t.y+m*dy}}draw()}
+c.onpointerup=c.onpointercancel=e=>{pts.delete(e.pointerId);drag=null}
+c.onwheel=e=>{e.preventDefault();mark();let b=c.getBoundingClientRect();scale(size(r.w/r.h)[0]/r.w*Math.exp(e.deltaY*.0012),r,c===out?(e.clientX-b.left)/b.width:.5,c===out?(e.clientY-b.top)/b.height:.5)}
+}
+$('mode').onclick=()=>{clean=!clean;document.body.classList.toggle('clean',clean);$('mode').textContent=clean?'返回双栏':'纯净构图';draw()}
+async function fullscreen(){if(document.fullscreenElement)await document.exitFullscreen();else if(screenBox.classList.contains('full'))screenBox.classList.remove('full');else try{await screenBox.requestFullscreen()}catch{screenBox.classList.add('full')}draw()}
+$('full').onclick=$('leave').onclick=out.ondblclick=fullscreen
+document.onfullscreenchange=()=>requestAnimationFrame(draw)
+document.onkeydown=e=>{if(!key)return;if(e.key==='Escape'&&screenBox.classList.contains('full'))fullscreen()
+let v={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[1,0],ArrowRight:[-1,0]}[e.key];if(!v)return;e.preventDefault();if(!e.repeat)mark();let n=e.shiftKey?10:1;r.x+=v[0]*n;r.y+=v[1]*n;draw()}
+function save(t){let c=document.createElement('canvas');paint(c,t);let a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='取景_'+t.k.replace(':','x')+'_'+t.w+'x'+t.h+'_'+t.x+'-'+t.y+'.png';a.click()}
+$('save').onclick=()=>save({...r})
+function cards(){let box=$('cards');box.replaceChildren();$('count').textContent=likes.length?likes.length+' 张 · 点击照片继续调整':'收藏后可在这里并排比较'
+likes.forEach((t,i)=>{let a=document.createElement('article'),c=document.createElement('canvas'),b=document.createElement('div');paint(c,t);c.onclick=()=>{mark();r={...t};draw();scrollTo(0,0)};b.className='row';b.textContent=t.k+' · '+t.w+'×'+t.h
+for(let label of ['导出','移除']){let btn=document.createElement('button');btn.textContent=label;if(label==='导出')btn.className='push';btn.onclick=()=>{if(label==='导出')save(t);else{likes.splice(i,1);cards();persist()}};b.append(btn)}a.append(c,b);box.append(a)})}
+$('like').onclick=()=>{if(likes.some(t=>JSON.stringify(t)===JSON.stringify(r)))return notice('已经收藏');likes.push({...r});cards();persist();notice('已加入下方对比')}
+
+async function loadPhoto(f){
+if(!f)return
+const url=URL.createObjectURL(f),pic=new Image()
+try{pic.src=url;await pic.decode()}catch{alert('图片无法打开，请选择 PNG、JPEG 或 WebP 照片');return}finally{URL.revokeObjectURL(url)}
+im=pic;W=src.width=im.naturalWidth;H=src.height=im.naturalHeight
+key='frame:v1:'+JSON.stringify([f.name,f.size,f.lastModified,W,H])
+r={x:0,y:0,w:W,h:H,k:'原图'};hist=[];likes=[]
+try{let v=JSON.parse(localStorage.getItem(key));if(v){r=v.r;likes=v.likes}}catch{}
+$('welcome').style.display='none';document.querySelector('main').hidden=false
+$('filename').textContent=f.name+' · '+W+' × '+H;draw();cards();window.onresize=draw}
+$('pick').onclick=$('begin').onclick=()=>$('file').click()
+$('file').onchange=e=>{loadPhoto(e.target.files[0]);e.target.value=''}
+window.ondragover=e=>e.preventDefault()
+window.ondrop=e=>{e.preventDefault();loadPhoto(e.dataTransfer.files[0])}
+</script></html>
