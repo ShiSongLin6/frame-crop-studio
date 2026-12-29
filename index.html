@@ -1,9 +1,9 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>取景 · 人像裁剪台</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101315;color:#eceeeb;font:14px system-ui,"Microsoft YaHei",sans-serif;--mint:#ace5d2;--muted:#a6b0b3}main{max-width:1800px;margin:auto;padding:0 3vw 40px}header,nav,.row,footer,.bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{padding:19px 0;border-bottom:1px solid #303638}strong{font-size:21px;letter-spacing:2px}strong b{color:var(--mint);margin-right:9px}small,.hint{color:var(--muted);font-size:13px}.push{margin-left:auto}button{background:#242a2d;border:1px solid transparent;color:inherit;border-radius:8px;font:inherit;padding:9px 15px;cursor:pointer}button:hover{border-color:var(--mint)}button.on,.primary{background:var(--mint);color:#10251f;font-weight:600}nav{padding:16px 0;gap:6px}nav button{padding:6px 12px}#views{display:grid;grid-template-columns:1fr 1fr;gap:20px}.bar{margin-bottom:10px;font-weight:600}.bar small{margin-left:auto;font-weight:400}.stage{height:clamp(320px,calc(100dvh - 325px),980px);display:grid;place-items:center;background:#090b0c;overflow:hidden;border-radius:10px}canvas{display:block;touch-action:none;cursor:grab;max-width:100%;max-height:100%}canvas:active{cursor:grabbing}#editor{padding:12px;background:#1a1f22}footer{padding:15px 0}input{accent-color:var(--mint);width:min(21vw,300px)}#zoomText{width:58px;font-variant-numeric:tabular-nums}.hint{line-height:1.7}h3{border-top:1px solid #303638;padding-top:20px;margin-top:20px}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px}article{background:#1b2022;padding:12px;border-radius:10px}article canvas{margin:auto;cursor:pointer;width:100%;height:42vh;object-fit:contain}article .row{margin-top:12px}article button{padding:6px 10px}.clean #views{grid-template-columns:1fr}.clean #left{display:none}#screen.full,#screen:fullscreen{position:fixed;inset:0;width:100%;height:100dvh;background:#080909;z-index:5;border-radius:0}#leave{display:none;position:absolute;right:16px;top:16px;opacity:.2}#screen.full #leave,#screen:fullscreen #leave{display:block}#leave:hover{opacity:1}#msg{color:var(--mint)}@media(max-width:760px){#views{grid-template-columns:1fr;gap:12px}.stage{height:34dvh}.clean .stage{height:60dvh}header small{display:none}button{padding:8px}nav{padding:10px 0}.bar{margin-bottom:5px}footer{gap:5px}}
-</style><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp,image/avif"><div id="welcome" style="height:95dvh;display:grid;place-content:center;text-align:center"><strong style="font-size:36px">取景</strong><p>拖入照片，或从电脑中选择</p><button class="primary" id="begin">打开照片</button><p class="hint">照片仅在浏览器内处理，不会上传</p></div><main hidden>
-<header><strong><b>⌗</b>取景</strong><button id="pick">打开照片</button><small id="filename"></small><button class="push" id="mode">纯净构图</button><button id="full">全屏预览</button><button class="primary" id="save">导出 PNG ↓</button></header>
-<nav id="ratios"><small>画幅　</small></nav>
+select{background:#242a2d;color:inherit;padding:8px;border:1px solid #394447;border-radius:7px;font:inherit;max-width:100%}button:disabled{opacity:.42;cursor:default}#swap{color:var(--mint);border-color:#447668}details{margin-top:10px}summary{cursor:pointer;color:var(--mint)}details .row{margin-top:10px}</style><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp,image/avif"><div id="welcome" style="height:95dvh;display:grid;place-content:center;text-align:center"><strong style="font-size:36px">取景</strong><p>拖入照片，或从电脑中选择</p><button class="primary" id="begin">打开照片</button><p class="hint">照片仅在浏览器内处理，不会上传</p></div><main hidden>
+<header><strong><b>⌗</b>取景</strong><button id="pick">打开照片</button><button id="swap">换图并复刻</button><input hidden id="nextFile" type="file" accept="image/*"><small id="filename"></small><button class="push" id="mode">纯净构图</button><button id="full">全屏预览</button><button class="primary" id="save">导出 PNG ↓</button></header>
+<details><summary>构图模板</summary><div class="row"><button id="newTemplate">＋ 保存当前构图</button><select id="templates" aria-label="模板"></select><select id="method" aria-label="复刻方式"><option value="auto">自动匹配</option><option value="exact">精确复刻</option><option value="relative">比例复刻</option></select><button class="primary" id="applyTemplate">套用模板</button><button id="removeTemplate">删除模板</button></div><p class="hint">换图并复刻会自动匹配。同尺寸沿用像素位置，尺寸不同则按比例调整，保留画幅和角度。模板仅在本浏览器保存构图参数。</p></details><nav id="ratios"><small>画幅　</small></nav>
 <div class="row" style="margin-bottom:12px">旋转<button id="ccw">↶ 90°</button><input aria-label="旋转角度" id="angle" type="range" min="0" max="360" step="0.1" value="0"><button id="cw">↷ 90°</button><button id="less">−0.1°</button><input aria-label="角度" type="number" id="degrees" step="0.1" value="0" style="width:76px;background:#242a2d;color:white;padding:6px;border:0">°<button id="more">＋0.1°</button><button id="zero">回正</button></div><div id="views"><div id="left"><div class="bar">原图取景<small>拖动选框 · 拉动四角</small></div><div class="stage" id="editor"><canvas id="source"></canvas></div></div>
 <div><div class="bar">实时成片<small id="dims"></small></div><div id="screen" class="stage"><canvas id="preview"></canvas><button id="leave">退出全屏 ×</button></div></div></div>
 <footer><span>缩放</span><button id="minus">−</button><input id="zoom" type="range" min="100" max="600" step="1" aria-label="放大画面"><button id="plus">＋</button><span id="zoomText"></span><button id="reset">重置</button><button id="undo">撤销</button><span id="msg"></span><button class="push" id="like">♡ 收藏当前构图</button></footer>
@@ -107,9 +107,54 @@ key='frame:v1:'+JSON.stringify([f.name,f.size,f.lastModified,W,H])
 r={x:0,y:0,w:W,h:H,k:'原图'};hist=[];likes=[]
 try{let v=JSON.parse(localStorage.getItem(key));if(v){r=v.r;likes=v.likes}}catch{}
 $('welcome').style.display='none';document.querySelector('main').hidden=false
-$('filename').textContent=f.name+' · '+W+' × '+H;draw();cards();window.onresize=draw}
+$('filename').textContent=f.name+' · '+W+' × '+H;draw();cards();window.onresize=draw;return true}
 $('pick').onclick=$('begin').onclick=()=>$('file').click()
 $('file').onchange=e=>{loadPhoto(e.target.files[0]);e.target.value=''}
 window.ondragover=e=>e.preventDefault()
 window.ondrop=e=>{e.preventDefault();loadPhoto(e.dataTransfer.files[0])}
+const templateKey='frame:templates:1',list=$('templates')
+let presets=[]
+try{presets=JSON.parse(localStorage.getItem(templateKey))||[]}catch{}
+function snapshot(){return {A:im.naturalWidth,B:im.naturalHeight,t:{...r}}}
+function refreshTemplates(){
+list.replaceChildren()
+presets.forEach(({name,t,A,B},i)=>list.add(new Option(name+' · '+t.k+' · '+(t.angle||0)+'° · '+A+'×'+B,i)))
+if(!presets.length)list.add(new Option('暂无模板'))
+for(let id of ['templates','applyTemplate','removeTemplate'])$(id).disabled=!presets.length
+}
+function writeTemplates(){
+refreshTemplates()
+try{localStorage.setItem(templateKey,JSON.stringify(presets))}catch{notice('浏览器无法保存模板，当前页面仍可使用')}
+}
+refreshTemplates()
+$('newTemplate').onclick=()=>{
+let name=prompt('给当前构图命名','构图 '+(presets.length+1))?.trim()
+if(!name)return
+presets.unshift({...snapshot(),name:name.slice(0,60)})
+writeTemplates()
+}
+$('removeTemplate').onclick=()=>{if(confirm('删除模板「'+presets[list.selectedIndex].name+'」？')){presets.splice(list.selectedIndex,1);writeTemplates()}}
+function replicate({A,B,t},mode){
+let n=geo(t.angle),same=n.A===A&&n.B===B
+if(!same&&mode==='exact'){notice('尺寸不同，请选择比例复刻');return}
+mark()
+if(same){r={...t};draw();notice('已精确复刻');return}
+let a=t.w/t.h,oldW=Math.ceil(A*n.u+B*n.v-1e-8),oldH=Math.ceil(A*n.v+B*n.u-1e-8)
+let pad=n.u&&n.v?3:0
+let max=Math.min((A-pad)/(n.u+n.v/a),(B-pad)/(n.v+n.u/a))
+let w=size(a,t.angle||0)[0]*Math.min(1,t.w/max),h=w/a
+let dx=t.x+(t.w-oldW)/2,dy=t.y+(t.h-oldH)/2
+let x=(dx*n.c+dy*n.s)*n.A/A,y=(dy*n.c-dx*n.s)*n.B/B
+r={...t,w,h,x:(n.w-w)/2+x*n.c-y*n.s,y:(n.h-h)/2+x*n.s+y*n.c}
+if(t.k==='原图'&&Math.abs(a-n.w/n.h)>.001)r.k='自由'
+draw();notice('已按比例复刻 · 可撤销')
+}
+$('applyTemplate').onclick=()=>replicate(presets[list.selectedIndex],$('method').value)
+$('swap').onclick=()=>$('nextFile').click()
+$('nextFile').onchange=async e=>{
+let f=e.target.files[0];e.target.value=''
+if(!f)return
+let previous=snapshot()
+if(await loadPhoto(f))replicate(previous,'auto')
+}
 </script></html>
