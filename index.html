@@ -4,7 +4,7 @@
 </style><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp,image/avif"><div id="welcome" style="height:95dvh;display:grid;place-content:center;text-align:center"><strong style="font-size:36px">取景</strong><p>拖入照片，或从电脑中选择</p><button class="primary" id="begin">打开照片</button><p class="hint">照片仅在浏览器内处理，不会上传</p></div><main hidden>
 <header><strong><b>⌗</b>取景</strong><button id="pick">打开照片</button><small id="filename"></small><button class="push" id="mode">纯净构图</button><button id="full">全屏预览</button><button class="primary" id="save">导出 PNG ↓</button></header>
 <nav id="ratios"><small>画幅　</small></nav>
-<div id="views"><div id="left"><div class="bar">原图取景<small>拖动选框 · 拉动四角</small></div><div class="stage" id="editor"><canvas id="source"></canvas></div></div>
+<div class="row" style="margin-bottom:12px">旋转<button id="ccw">↶ 90°</button><input aria-label="旋转角度" id="angle" type="range" min="0" max="360" step="0.1" value="0"><button id="cw">↷ 90°</button><button id="less">−0.1°</button><input aria-label="角度" type="number" id="degrees" step="0.1" value="0" style="width:76px;background:#242a2d;color:white;padding:6px;border:0">°<button id="more">＋0.1°</button><button id="zero">回正</button></div><div id="views"><div id="left"><div class="bar">原图取景<small>拖动选框 · 拉动四角</small></div><div class="stage" id="editor"><canvas id="source"></canvas></div></div>
 <div><div class="bar">实时成片<small id="dims"></small></div><div id="screen" class="stage"><canvas id="preview"></canvas><button id="leave">退出全屏 ×</button></div></div></div>
 <footer><span>缩放</span><button id="minus">−</button><input id="zoom" type="range" min="100" max="600" step="1" aria-label="放大画面"><button id="plus">＋</button><span id="zoomText"></span><button id="reset">重置</button><button id="undo">撤销</button><span id="msg"></span><button class="push" id="like">♡ 收藏当前构图</button></footer>
 <div class="hint">在成片上直接拖动照片，滚轮或双指缩放。方向键移动照片 1 像素，按住 Shift 移动 10 像素。双击成片切换全屏。</div>
@@ -14,28 +14,60 @@ const $=id=>document.getElementById(id),src=$('source'),out=$('preview'),screenB
 let im=new Image(),W=1,H=1,key;let r={x:0,y:0,w:W,h:H,k:'原图'},likes=[],hist=[],drag=null,timer,clean=false
 const options=['原图','4:5','3:4','2:3','5:7','9:16','1:1','5:4','4:3','3:2','16:10','16:9','2:1','21:9','自由']
 function ratio(k){if(k==='原图')return W/H;if(k==='自由')return r.w/r.h;let [a,b]=k.split(':');return a/b}
-function size(a){let w=Math.min(W,H*a);return [w,w/a]}
 function notice(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',2500)}
 function persist(){try{localStorage.setItem(key,JSON.stringify({r,likes}))}catch{notice('当前浏览器无法保存进度')}}
 function mark(){if(JSON.stringify(hist.at(-1))!==JSON.stringify(r))hist.push({...r});if(hist.length>100)hist.shift()}
 function fit(c,p,w,h,pad=0){let s=Math.min((p.clientWidth-pad)/w,(p.clientHeight-pad)/h);c.style.width=w*s+'px';c.style.height=h*s+'px'}
-function paint(c,t){c.width=t.w;c.height=t.h;c.getContext('2d').drawImage(im,t.x,t.y,t.w,t.h,0,0,t.w,t.h)}
-function draw(){
+function geo(a=0){
+const rad=a*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad),u=+Math.abs(c).toFixed(12),v=+Math.abs(s).toFixed(12),A=im.naturalWidth,B=im.naturalHeight
+return {rad,c,s,u,v,A,B,w:Math.ceil(A*u+B*v-1e-8),h:Math.ceil(A*v+B*u-1e-8)}}
+function size(a,angle=r.angle){
+let {A,B,u,v}=geo(angle),pad=u&&v?3:0
+let w=Math.min((A-pad)/(u+v/a),(B-pad)/(v+u/a));return [w,w/a]}
+function renderTo(ctx,t){
+let g=geo(t.angle);ctx.save();ctx.translate(g.w/2-t.x,g.h/2-t.y);ctx.rotate(g.rad);ctx.imageSmoothingQuality='high';ctx.drawImage(im,-g.A/2,-g.B/2);ctx.restore()}
+function paint(c,t){c.width=t.w;c.height=t.h;renderTo(c.getContext('2d'),t)}
+function constrain(){
+let g=geo(r.angle);W=g.w;H=g.h
+let [mw,mh]=size(r.w/r.h)
+if(r.w>mw+.001){let x=r.x+r.w/2,y=r.y+r.h/2;r.w=Math.max(1,round(mw));r.h=Math.max(1,round(mh));r.x=x-r.w/2;r.y=y-r.h/2}
+let dx=r.x+(r.w-W)/2,dy=r.y+(r.h-H)/2
+let mx=Math.max(0,(g.A-r.w*g.u-r.h*g.v)/2-(g.u&&g.v?.8:0)),my=Math.max(0,(g.B-r.w*g.v-r.h*g.u)/2-(g.u&&g.v?.8:0))
+let x=clamp(dx*g.c+dy*g.s,-mx,mx),y=clamp(-dx*g.s+dy*g.c,-my,my)
+r.x=round((W-r.w)/2+x*g.c-y*g.s);r.y=round((H-r.h)/2+x*g.s+y*g.c)
+$('angle').value=r.angle||0;$('degrees').value=r.angle||0}
+let base
+function turn(angle,t=r){
+angle=round(angle*10)/10;if(angle<0||angle>360)angle=((angle%360)+360)%360;angle=round(angle*10)/10
+let g=geo(t.angle),n=geo(angle),a=t.w/t.h
+let dx=t.x+(t.w-g.w)/2,dy=t.y+(t.h-g.h)/2,d=n.rad-g.rad
+let z=Math.max(1,size(a,t.angle||0)[0]/t.w)
+if(t.k==='原图')a=n.w/n.h
+else if(t.k!=='自由')a=ratio(t.k)
+let [w,h]=size(a,angle);w/=z;h/=z
+r={...t,angle,x:(n.w-w)/2+dx*Math.cos(d)-dy*Math.sin(d),y:(n.h-h)/2+dx*Math.sin(d)+dy*Math.cos(d),w,h};draw()}
+$('angle').onpointerdown=()=>{mark();base={...r}}
+$('angle').oninput=e=>turn(+e.target.value,base||r)
+$('angle').onchange=()=>base=null
+$('degrees').onchange=e=>{mark();turn(+e.target.value)}
+for(let [id,step] of [['ccw',-90],['cw',90],['less',-.1],['more',.1],['zero',0]])$(id).onclick=()=>{mark();turn(step?(r.angle||0)+step:0)}
+
+function draw(){constrain();
 r.w=clamp(round(r.w),1,W);r.h=clamp(round(r.h),1,H);r.x=clamp(round(r.x),0,W-r.w);r.y=clamp(round(r.y),0,H-r.h)
 let {x,y,w,h,k}=r
-if(!clean){fit(src,$('editor'),W,H,26);let g=src.getContext('2d'),s=W/Math.max(src.clientWidth,1);g.drawImage(im,0,0);g.strokeStyle='#fff';g.lineWidth=1.6*s;g.strokeRect(x,y,w,h);g.fillStyle='#ace5d2';for(let i of [x,x+w])for(let j of [y,y+h])g.fillRect(i-5*s,j-5*s,10*s,10*s)}
+if(!clean){src.width=W;src.height=H;fit(src,$('editor'),W,H,26);let g=src.getContext('2d'),s=W/Math.max(src.clientWidth,1);renderTo(g,{x:0,y:0,angle:r.angle});g.strokeStyle='#fff';g.lineWidth=1.6*s;g.strokeRect(x,y,w,h);g.fillStyle='#ace5d2';for(let i of [x,x+w])for(let j of [y,y+h])g.fillRect(i-5*s,j-5*s,10*s,10*s)}
 paint(out,r);fit(out,screenBox,w,h)
 $('dims').textContent=k+'　 /　'+w+' × '+h+' px'
 let z=100*size(ratio(k))[0]/w;$('zoom').max=Math.max(600,Math.ceil(z));$('zoom').value=round(z);$('zoomText').textContent=round(z)+'%'
 for(let b of $('ratios').querySelectorAll('button'))b.classList.toggle('on',b.textContent===k)
 persist()}
-function choose(k){mark();if(k==='自由'){r.k=k;draw();return}let [w,h]=size(ratio(k));r={x:r.x+(r.w-w)/2,y:r.y+(r.h-h)/2,w,h,k};draw()}
+function choose(k){mark();if(k==='自由'){r.k=k;draw();return}let [w,h]=size(ratio(k));r={...r,x:r.x+(r.w-w)/2,y:r.y+(r.h-h)/2,w,h,k};draw()}
 for(let k of options){let b=document.createElement('button');b.textContent=k;b.onclick=()=>choose(k);$('ratios').append(b)}
 function scale(z,t=r,u=.5,v=.5){let [w,h]=size(t.w/t.h);z=clamp(z,1,Math.max(6,Math.min(w,h)/32));w/=z;h/=z;r={...t,w,h,x:t.x+(t.w-w)*u,y:t.y+(t.h-h)*v};draw()}
 function zoomBy(f){mark();scale(size(r.w/r.h)[0]/r.w*f)}
 $('zoom').onpointerdown=mark;$('zoom').oninput=e=>scale(e.target.value/100)
 $('minus').onclick=()=>zoomBy(1/1.08);$('plus').onclick=()=>zoomBy(1.08)
-$('reset').onclick=()=>choose('原图');$('undo').onclick=()=>{if(hist.length){r=hist.pop();draw()}}
+$('reset').onclick=()=>{mark();r={x:0,y:0,w:im.naturalWidth,h:im.naturalHeight,k:'原图',angle:0};draw()};$('undo').onclick=()=>{if(hist.length){r=hist.pop();draw()}}
 const pts=new Map(),dist=()=>{let [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 for(let c of [src,out]){
 c.onpointerdown=e=>{e.preventDefault();c.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);mark();let b=c.getBoundingClientRect(),s=(c===src?W:r.w)/b.width,x=(e.clientX-b.left)*s,y=(e.clientY-b.top)*s
@@ -57,19 +89,19 @@ $('mode').onclick=()=>{clean=!clean;document.body.classList.toggle('clean',clean
 async function fullscreen(){if(document.fullscreenElement)await document.exitFullscreen();else if(screenBox.classList.contains('full'))screenBox.classList.remove('full');else try{await screenBox.requestFullscreen()}catch{screenBox.classList.add('full')}draw()}
 $('full').onclick=$('leave').onclick=out.ondblclick=fullscreen
 document.onfullscreenchange=()=>requestAnimationFrame(draw)
-document.onkeydown=e=>{if(!key)return;if(e.key==='Escape'&&screenBox.classList.contains('full'))fullscreen()
+document.onkeydown=e=>{if(!key||e.target.tagName==="INPUT")return;if(e.key==='Escape'&&screenBox.classList.contains('full'))fullscreen()
 let v={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[1,0],ArrowRight:[-1,0]}[e.key];if(!v)return;e.preventDefault();if(!e.repeat)mark();let n=e.shiftKey?10:1;r.x+=v[0]*n;r.y+=v[1]*n;draw()}
-function save(t){let c=document.createElement('canvas');paint(c,t);let a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='取景_'+t.k.replace(':','x')+'_'+t.w+'x'+t.h+'_'+t.x+'-'+t.y+'.png';a.click()}
+function save(t){let c=document.createElement('canvas');paint(c,t);let a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='取景_'+t.k.replace(':','x')+'_'+t.w+'x'+t.h+'_'+t.x+'-'+t.y+'_'+(t.angle||0)+'deg.png';a.click()}
 $('save').onclick=()=>save({...r})
 function cards(){let box=$('cards');box.replaceChildren();$('count').textContent=likes.length?likes.length+' 张 · 点击照片继续调整':'收藏后可在这里并排比较'
-likes.forEach((t,i)=>{let a=document.createElement('article'),c=document.createElement('canvas'),b=document.createElement('div');paint(c,t);c.onclick=()=>{mark();r={...t};draw();scrollTo(0,0)};b.className='row';b.textContent=t.k+' · '+t.w+'×'+t.h
+likes.forEach((t,i)=>{let a=document.createElement('article'),c=document.createElement('canvas'),b=document.createElement('div');paint(c,t);c.onclick=()=>{mark();r={...t};draw();scrollTo(0,0)};b.className='row';b.textContent=t.k+' · '+t.w+'×'+t.h+' · '+(t.angle||0)+'°'
 for(let label of ['导出','移除']){let btn=document.createElement('button');btn.textContent=label;if(label==='导出')btn.className='push';btn.onclick=()=>{if(label==='导出')save(t);else{likes.splice(i,1);cards();persist()}};b.append(btn)}a.append(c,b);box.append(a)})}
 $('like').onclick=()=>{if(likes.some(t=>JSON.stringify(t)===JSON.stringify(r)))return notice('已经收藏');likes.push({...r});cards();persist();notice('已加入下方对比')}
 
 async function loadPhoto(f){
 if(!f)return
 const url=URL.createObjectURL(f),pic=new Image()
-try{pic.src=url;await pic.decode()}catch{alert('图片无法打开，请选择 PNG、JPEG 或 WebP 照片');return}finally{URL.revokeObjectURL(url)}
+try{await new Promise((ok,no)=>{pic.onload=ok;pic.onerror=no;pic.src=url})}catch{alert('图片无法打开，请选择 PNG、JPEG 或 WebP 照片');return}finally{URL.revokeObjectURL(url)}
 im=pic;W=src.width=im.naturalWidth;H=src.height=im.naturalHeight
 key='frame:v1:'+JSON.stringify([f.name,f.size,f.lastModified,W,H])
 r={x:0,y:0,w:W,h:H,k:'原图'};hist=[];likes=[]
