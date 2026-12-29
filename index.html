@@ -1,8 +1,8 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>取景 · 人像裁剪台</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.github.com; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>取景 · 人像裁剪台</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101315;color:#eceeeb;font:14px system-ui,"Microsoft YaHei",sans-serif;--mint:#ace5d2;--muted:#a6b0b3}main{max-width:1800px;margin:auto;padding:0 3vw 40px}header,nav,.row,footer,.bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{padding:19px 0;border-bottom:1px solid #303638}strong{font-size:21px;letter-spacing:2px}strong b{color:var(--mint);margin-right:9px}small,.hint{color:var(--muted);font-size:13px}.push{margin-left:auto}button{background:#242a2d;border:1px solid transparent;color:inherit;border-radius:8px;font:inherit;padding:9px 15px;cursor:pointer}button:hover{border-color:var(--mint)}button.on,.primary{background:var(--mint);color:#10251f;font-weight:600}nav{padding:16px 0;gap:6px}nav button{padding:6px 12px}#views{display:grid;grid-template-columns:1fr 1fr;gap:20px}.bar{margin-bottom:10px;font-weight:600}.bar small{margin-left:auto;font-weight:400}.stage{height:clamp(320px,calc(100dvh - 325px),980px);display:grid;place-items:center;background:#090b0c;overflow:hidden;border-radius:10px}canvas{display:block;touch-action:none;cursor:grab;max-width:100%;max-height:100%}canvas:active{cursor:grabbing}#editor{padding:12px;background:#1a1f22}footer{padding:15px 0}input{accent-color:var(--mint);width:min(21vw,300px)}#zoomText{width:58px;font-variant-numeric:tabular-nums}.hint{line-height:1.7}h3{border-top:1px solid #303638;padding-top:20px;margin-top:20px}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px}article{background:#1b2022;padding:12px;border-radius:10px}article canvas{margin:auto;cursor:pointer;width:100%;height:42vh;object-fit:contain}article .row{margin-top:12px}article button{padding:6px 10px}.clean #views{grid-template-columns:1fr}.clean #left{display:none}#screen.full,#screen:fullscreen{position:fixed;inset:0;width:100%;height:100dvh;background:#080909;z-index:5;border-radius:0}#leave{display:none;position:absolute;right:16px;top:16px;opacity:.2}#screen.full #leave,#screen:fullscreen #leave{display:block}#leave:hover{opacity:1}#msg{color:var(--mint)}@media(max-width:760px){#views{grid-template-columns:1fr;gap:12px}.stage{height:34dvh}.clean .stage{height:60dvh}header small{display:none}button{padding:8px}nav{padding:10px 0}.bar{margin-bottom:5px}footer{gap:5px}}
-select{background:#242a2d;color:inherit;padding:8px;border:1px solid #394447;border-radius:7px;font:inherit;max-width:100%}button:disabled{opacity:.42;cursor:default}#swap{color:var(--mint);border-color:#447668}details{margin-top:10px}summary{cursor:pointer;color:var(--mint)}details .row{margin-top:10px}</style><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp,image/avif"><div id="welcome" style="height:95dvh;display:grid;place-content:center;text-align:center"><strong style="font-size:36px">取景</strong><p>拖入照片，或从电脑中选择</p><button class="primary" id="begin">打开照片</button><p class="hint">照片仅在浏览器内处理，不会上传</p></div><main hidden>
-<header><strong><b>⌗</b>取景</strong><button id="pick">打开照片</button><button id="swap">换图并复刻</button><input hidden id="nextFile" type="file" accept="image/*"><small id="filename"></small><button class="push" id="mode">纯净构图</button><button id="full">全屏预览</button><button class="primary" id="save">导出 PNG ↓</button></header>
+select{background:#242a2d;color:inherit;padding:8px;border:1px solid #394447;border-radius:7px;font:inherit;max-width:100%}button:disabled{opacity:.42;cursor:default}#swap{color:var(--mint);border-color:#447668}details{margin-top:10px}summary{cursor:pointer;color:var(--mint)}details .row{margin-top:10px}</style><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp,image/avif"><div id="welcome" style="height:95dvh;display:grid;place-content:center;text-align:center"><strong style="font-size:36px">取景</strong><p>拖入照片，或从电脑中选择</p><button class="primary" id="begin">打开照片</button><button id="startLib" style="margin-top:10px">构图库 · 云同步</button><p class="hint">照片仅在浏览器内处理，不会上传</p></div><dialog id="library" style="width:min(880px,94vw);background:#171d20;color:white;border:1px solid #425452;border-radius:16px"><div class="row"><strong>构图库</strong><small id="total"></small><button class="push" onclick="this.closest('dialog').close()">关闭 ×</button></div><p class="hint">点击构图即可套用。这里独立归档收藏和模板，合并时只新增、去重，不同步删除。旧收藏重新打开原照片后可补本机缩略图。</p><div class="row"><button id="backup">导出备份（含缩略图）</button><button onclick="document.getElementById('restore').click()">导入备份</button><input type="file" hidden id="restore" accept=".json"></div><details open><summary>GitHub 私有云同步</summary><p class="hint">仅限 ShiSongLin6 本人。仅同步构图参数和模板名称。<a style="color:#ace5d2" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">创建细粒度令牌</a>，仅选择自己的 frame-crop-library 仓库，Contents 设为 Read and write。令牌仅本次使用。</p><div class="row"><input type="password" placeholder="GitHub 令牌" autocomplete="off" id="token" style="padding:10px;width: min(320px,100%)"><button id="syncLib" class="primary">立即双向同步</button></div></details><p id="statusLib" style="color:#ace5d2" role="status"></p><div id="shelf" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px"></div></dialog><main hidden>
+<header><strong><b>⌗</b>取景</strong><button id="pick">打开照片</button><button id="swap">换图并复刻</button><input hidden id="nextFile" type="file" accept="image/*"><button id="openLib">构图库 · 云同步</button><small id="filename"></small><button class="push" id="mode">纯净构图</button><button id="full">全屏预览</button><button class="primary" id="save">导出 PNG ↓</button></header>
 <details><summary>构图模板</summary><div class="row"><button id="newTemplate">＋ 保存当前构图</button><select id="templates" aria-label="模板"></select><select id="method" aria-label="复刻方式"><option value="auto">自动匹配</option><option value="exact">精确复刻</option><option value="relative">比例复刻</option></select><button class="primary" id="applyTemplate">套用模板</button><button id="removeTemplate">删除模板</button></div><p class="hint">换图并复刻会自动匹配。同尺寸沿用像素位置，尺寸不同则按比例调整，保留画幅和角度。模板仅在本浏览器保存构图参数。</p></details><nav id="ratios"><small>画幅　</small></nav>
 <div class="row" style="margin-bottom:12px">旋转<button id="ccw">↶ 90°</button><input aria-label="旋转角度" id="angle" type="range" min="0" max="360" step="0.1" value="0"><button id="cw">↷ 90°</button><button id="less">−0.1°</button><input aria-label="角度" type="number" id="degrees" step="0.1" value="0" style="width:76px;background:#242a2d;color:white;padding:6px;border:0">°<button id="more">＋0.1°</button><button id="zero">回正</button></div><div id="views"><div id="left"><div class="bar">原图取景<small>拖动选框 · 拉动四角</small></div><div class="stage" id="editor"><canvas id="source"></canvas></div></div>
 <div><div class="bar">实时成片<small id="dims"></small></div><div id="screen" class="stage"><canvas id="preview"></canvas><button id="leave">退出全屏 ×</button></div></div></div>
@@ -96,7 +96,7 @@ $('save').onclick=()=>save({...r})
 function cards(){let box=$('cards');box.replaceChildren();$('count').textContent=likes.length?likes.length+' 张 · 点击照片继续调整':'收藏后可在这里并排比较'
 likes.forEach((t,i)=>{let a=document.createElement('article'),c=document.createElement('canvas'),b=document.createElement('div');paint(c,t);c.onclick=()=>{mark();r={...t};draw();scrollTo(0,0)};b.className='row';b.textContent=t.k+' · '+t.w+'×'+t.h+' · '+(t.angle||0)+'°'
 for(let label of ['导出','移除']){let btn=document.createElement('button');btn.textContent=label;if(label==='导出')btn.className='push';btn.onclick=()=>{if(label==='导出')save(t);else{likes.splice(i,1);cards();persist()}};b.append(btn)}a.append(c,b);box.append(a)})}
-$('like').onclick=()=>{if(likes.some(t=>JSON.stringify(t)===JSON.stringify(r)))return notice('已经收藏');likes.push({...r});cards();persist();notice('已加入下方对比')}
+$('like').onclick=()=>{if(likes.some(t=>JSON.stringify(t)===JSON.stringify(r)))return notice('已经收藏');likes.push({...r});remember();cards();persist();notice('已加入下方对比')}
 
 async function loadPhoto(f){
 if(!f)return
@@ -107,7 +107,7 @@ key='frame:v1:'+JSON.stringify([f.name,f.size,f.lastModified,W,H])
 r={x:0,y:0,w:W,h:H,k:'原图'};hist=[];likes=[]
 try{let v=JSON.parse(localStorage.getItem(key));if(v){r=v.r;likes=v.likes}}catch{}
 $('welcome').style.display='none';document.querySelector('main').hidden=false
-$('filename').textContent=f.name+' · '+W+' × '+H;draw();cards();window.onresize=draw;return true}
+$('filename').textContent=f.name+' · '+W+' × '+H;draw();cards();remember();window.onresize=draw;return true}
 $('pick').onclick=$('begin').onclick=()=>$('file').click()
 $('file').onchange=e=>{loadPhoto(e.target.files[0]);e.target.value=''}
 window.ondragover=e=>e.preventDefault()
@@ -157,4 +157,81 @@ if(!f)return
 let previous=snapshot()
 if(await loadPhoto(f))replicate(previous,'auto')
 }
+const libKey='frame-library-v1',library=new Map()
+function normalize(p){
+let {A,B,t,name}=p,{x,y,w,h,k,angle=0}=t
+if(![A,B,x,y,w,h].every(Number.isSafeInteger)||Math.min(A,B,w,h)<1||Math.max(A,B,w,h,x,y)>100000||Math.min(x,y)<0||!options.includes(k)||!Number.isFinite(angle)||angle<0||angle>360)throw Error('构图参数无效')
+return {A,B,t:{x,y,w,h,k,angle},name:typeof name==='string'?name.slice(0,60):''}}
+function addEntry(p){
+let item=normalize(p),id=JSON.stringify(item)
+library.set(id,item);return id}
+function storeLib(){localStorage.setItem(libKey,JSON.stringify([...library.values()]))}
+function thumb(id){return 'frame-thumb:'+id}
+function collect(){
+for(let id of Object.keys(localStorage))if(id.startsWith('frame:v1:')){
+try{let [,,,A,B]=JSON.parse(id.slice(9));for(let t of JSON.parse(localStorage[id]).likes)addEntry({A,B,t})}catch{}}
+for(let p of presets)addEntry(p)
+storeLib()}
+function remember(){
+try{
+for(let t of likes){
+let id=addEntry({...snapshot(),t})
+if(!localStorage.getItem(thumb(id))){
+let c=document.createElement('canvas'),s=Math.min(160/t.w,160/t.h,1)
+c.width=Math.max(1,round(t.w*s));c.height=Math.max(1,round(t.h*s))
+let ctx=c.getContext('2d');ctx.scale(s,s);renderTo(ctx,t)
+try{if(Object.keys(localStorage).filter(k=>k.startsWith('frame-thumb:')).length<150)localStorage.setItem(thumb(id),c.toDataURL('image/jpeg',.68))}catch{}
+}}
+storeLib()}catch{notice('构图库空间不足，请导出备份')}}
+function bundle(photos=false){
+collect()
+return {version:1,items:[...library].map(([id,p])=>photos?{...p,preview:localStorage.getItem(thumb(id))}:p)}}
+function mergeLib(data){
+if(data.version!==1||!Array.isArray(data.items))throw Error('请选择取景备份')
+let rows=data.items.map(normalize)
+rows.forEach((p,i)=>{
+let id=addEntry(p),img=data.items[i].preview
+if(p.name&&!presets.some(q=>JSON.stringify(normalize(q))===id))presets.push(p)
+if(typeof img==='string'&&img.length<65000&&img.startsWith('data:image/jpeg;base64,'))try{localStorage.setItem(thumb(id),img)}catch{}
+})
+storeLib();writeTemplates()}
+function showLibrary(){
+collect()
+let box=$('shelf');box.replaceChildren()
+$('total').textContent=library.size+' 项'
+for(let [id,p] of [...library].reverse()){
+let b=document.createElement('button'),url=localStorage.getItem(thumb(id))
+if(url){let img=new Image();img.src=url;img.style='display:block;margin:auto auto 8px;max-width:100%;height:94px;object-fit:contain';b.append(img)}
+b.append((p.name||'收藏')+' · '+p.t.k+' · '+p.t.angle+'°',document.createElement('br'),p.t.w+' × '+p.t.h)
+b.onclick=()=>{if(!key){$('statusLib').textContent='请先打开一张照片，再点击构图套用';return}replicate(p,'auto');$('library').close()}
+box.append(b)}
+if(!$('library').open)$('library').showModal()}
+$('openLib').onclick=$('startLib').onclick=showLibrary
+$('backup').onclick=()=>{
+let a=document.createElement('a');a.download='取景备份-'+new Date().toISOString().slice(0,10)+'.json'
+a.href=URL.createObjectURL(new Blob([JSON.stringify(bundle(true))],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$('restore').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;mergeLib(JSON.parse(await f.text()));showLibrary();$('statusLib').textContent='已合并备份'}catch{$('statusLib').textContent='导入失败，请检查文件和浏览器空间'}finally{e.target.value=''}}
+$('library').onclose=()=>{$('token').value=''}
+$('syncLib').onclick=async()=>{
+let token=$('token').value.trim(),status=$('statusLib')
+if(!token){status.textContent='请输入仅授权同步仓库的令牌';return}
+$('token').value='';$('syncLib').disabled=true;status.textContent='正在同步…'
+try{
+let root='https://api.github.com/repos/ShiSongLin6/frame-crop-library'
+async function api(path,body){
+let res=await fetch(path==='/user'?'https://api.github.com/user':root+path,{method:body?'PUT':'GET',redirect:'error',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body&&JSON.stringify(body)})
+if(!res.ok)throw Error(res.status===409?'云端刚有更新，请重新同步':'GitHub '+res.status+'，请检查令牌、仓库和读写权限')
+return res.json()}
+if((await api('/user')).login!=='ShiSongLin6')throw Error('此同步入口仅供 ShiSongLin6 本人使用')
+if((await api('')).private!==true)throw Error('仓库未设为私有，已停止')
+let path='/contents/frames.json',sha
+if((await api('/contents')).some(f=>f.name==='frames.json')){
+let f=await api(path);sha=f.sha
+if(!f.content)throw Error('云端文件过大，请先导出备份')
+mergeLib(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content),c=>c.charCodeAt(0)))))}
+let content=btoa(Array.from(new TextEncoder().encode(JSON.stringify(bundle())),c=>String.fromCharCode(c)).join(''))
+await api(path,{message:'Merge crop settings',content,sha})
+showLibrary();status.textContent='已双向合并 '+library.size+' 项 · '+new Date().toLocaleTimeString()
+}catch(e){status.textContent='同步未完成 · '+e.message}finally{$('syncLib').disabled=false}}
+try{for(let p of JSON.parse(localStorage.getItem(libKey)||'[]'))addEntry(p)}catch{}
 </script></html>
